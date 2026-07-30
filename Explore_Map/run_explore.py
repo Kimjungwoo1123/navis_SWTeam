@@ -85,15 +85,23 @@ def main():
         "kill_switch": start("kill_switch", KILL_SWITCH_SCRIPT),
     }
 
-    print("[run_explore] 5개 프로세스 실행 중 - 아무 키나 누르면 즉시 비상정지 - "
-          "Camera/Path_Planning은 이 단계에선 켜지 않음 (Ctrl+C 로 전체 종료)")
+    print("[run_explore] 5개 프로세스 실행 중 - Ctrl+C 로 전체 종료")
+    print("[run_explore] M키: 수동/자율 전환 | ↑↓: 속도 | ←→: 조향 | Space: 수동 즉시 정지")
+    print("[run_explore] 비정상 종료 시에도 맵과 CSV 로그가 자동 저장됩니다.")
     try:
         while True:
             dead_name = find_dead_process(procs)
             if dead_name is not None:
                 dead_proc = procs.pop(dead_name)
                 print(f"[run_explore] '{dead_name}' 프로세스가 예기치 않게 종료됐습니다 "
-                      f"(exit code {dead_proc.returncode}). 안전을 위해 나머지 프로세스도 전부 종료합니다.")
+                      f"(exit code {dead_proc.returncode}).")
+                if dead_name == "explore_and_map":
+                    # explore_and_map 자체가 죽은 경우 - 이미 내부에서 맵/CSV 저장을 시도했을 것
+                    print("[run_explore] explore_and_map 종료 - 나머지 드라이브 프로세스를 정지합니다.")
+                else:
+                    # 드라이브 프로세스가 죽은 경우 - explore_and_map에 SIGINT 보내서 맵 저장 기회 줌
+                    print(f"[run_explore] 안전을 위해 나머지 프로세스를 정지합니다 "
+                          f"(explore_and_map은 SIGINT로 맵을 저장할 기회를 줍니다).")
                 stop_all(procs)
                 sys.exit(1)
             time.sleep(CHECK_PERIOD_S)
